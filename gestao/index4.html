@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>GMI - Gestão Industrial 4.0</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; background: #eef2f7; }
+        #login { display: flex; justify-content: center; align-items: center; height: 100vh; background: #1e293b; }
+        .login-box { background: white; padding: 40px; border-radius: 10px; width: 320px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+        .login-box input { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; }
+        header { background: #0f172a; color: white; padding: 15px; text-align: center; font-size: 20px; font-weight: bold; position: relative; }
+        .logout-btn { position: absolute; right: 20px; top: 15px; background: #ef4444; color: white; border: none; padding: 5px 12px; border-radius: 4px; cursor: pointer; }
+        nav { display: flex; flex-wrap: wrap; background: #1e293b; position: sticky; top: 0; z-index: 100; border-bottom: 2px solid #3b82f6; }
+        nav button { flex: 1; padding: 15px; border: none; background: #1e293b; color: white; cursor: pointer; border-right: 1px solid #334155; transition: 0.2s; min-width: 100px; font-size: 11px; display: none; }
+        nav button.visible { display: block; }
+        nav button:hover { background: #3b82f6; }
+        section { display: none; padding: 25px; animation: fadeIn 0.3s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        section.active { display: block; }
+        table { width: 100%; border-collapse: collapse; background: white; margin-bottom: 20px; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        th, td { border: 1px solid #e2e8f0; padding: 10px; text-align: center; font-size: 13px; }
+        th { background: #334155; color: white; }
+        input, select { padding: 8px; margin: 5px; border: 1px solid #cbd5e1; border-radius: 5px; outline: none; }
+        button { padding: 8px 16px; cursor: pointer; border-radius: 5px; border: 1px solid #cbd5e1; font-weight: 500; }
+        .btn-add { background: #10b981; color: white; border: none; }
+        .apagar { background: #ef4444; color: white; border: none; padding: 4px 8px; }
+        .btn-print { background: #6366f1; color: white; border: none; }
+        .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+        .estoque-col { background: white; padding: 15px; border-radius: 8px; border: 1px solid #cbd5e1; margin-bottom: 15px; }
+        .chart-container { background: white; padding: 15px; border-radius: 8px; height: 280px; border: 1px solid #cbd5e1; }
+        .card-kpi-small { background: #1e293b; color: white; padding: 15px; border-radius: 8px; text-align: center; }
+        .card-kpi-small h4 { margin: 0; font-size: 11px; color: #94a3b8; text-transform: uppercase; }
+        .card-kpi-small p { margin: 5px 0 0 0; font-size: 24px; font-weight: bold; color: #3b82f6; }
+        .check-5s { display: flex; align-items: center; justify-content: space-between; padding: 8px; border-bottom: 1px solid #eee; }
+    </style>
+</head>
+<body>
+
+<div id="login">
+    <div class="login-box">
+        <h2 style="color: #1e293b; margin-top: 0;">GMI SISTEMAS</h2>
+        <input id="user_input" placeholder="Usuário">
+        <input id="pass_input" type="password" placeholder="Senha">
+        <button class="btn-add" style="width:100%; padding: 12px;" onclick="autenticar()">Acessar Painel</button>
+    </div>
+</div>
+
+<div id="sistema" style="display:none">
+    <header>
+        🏭 GMI - GESTÃO INDUSTRIAL | <span id="display_user" style="color: #3b82f6;"></span>
+        <button class="logout-btn" onclick="location.reload()">Sair</button>
+    </header>
+    <nav id="navbar">
+        <button id="nav-op" onclick="abrir('op')">Registrar OP</button>
+        <button id="nav-fila" onclick="abrir('fila')">Fila</button>
+        <button id="nav-estoque" onclick="abrir('estoque')">Chapas</button>
+        <button id="nav-puncao" onclick="abrir('puncao')">Ferramental</button>
+        <button id="nav-check5s" onclick="abrir('check5s')">Auditoria 5S</button>
+        <button id="nav-relatorio" onclick="abrir('relatorio')">Relatórios</button>
+        <button id="nav-desempenho" onclick="abrir('desempenho')">Dashboard</button>
+        <button id="nav-config" onclick="abrir('config')">Config</button>
+    </nav>
+
+    <section id="desempenho">
+        <h2>Dashboard Gerencial</h2>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 20px;" id="kpi_cards"></div>
+        <div class="grid-3">
+            <div class="chart-container"><canvas id="chartProd"></canvas></div>
+            <div class="chart-container"><canvas id="chartMaq"></canvas></div>
+            <div class="chart-container"><canvas id="chart5s"></canvas></div>
+        </div>
+    </section>
+
+    <section id="check5s">
+        <h2>Auditoria 5S - Chão de Fábrica</h2>
+        <div class="grid-3">
+            <div class="estoque-col">
+                <h3>Nova Avaliação</h3>
+                <select id="setor5s"></select>
+                <div id="questoes5s">
+                    <div class="check-5s"><span>Utilização (Seiri)</span><input type="range" id="s1" min="0" max="5" value="5"></div>
+                    <div class="check-5s"><span>Organização (Seiton)</span><input type="range" id="s2" min="0" max="5" value="5"></div>
+                    <div class="check-5s"><span>Limpeza (Seiso)</span><input type="range" id="s3" min="0" max="5" value="5"></div>
+                    <div class="check-5s"><span>Padronização (Seiketsu)</span><input type="range" id="s4" min="0" max="5" value="5"></div>
+                    <div class="check-5s"><span>Disciplina (Shitsuke)</span><input type="range" id="s5" min="0" max="5" value="5"></div>
+                </div>
+                <button class="btn-add" style="width:100%; margin-top:15px" onclick="salvar5s()">Salvar Auditoria</button>
+            </div>
+            <div class="estoque-col" style="grid-column: span 2;">
+                <h3>Últimas Auditorias</h3>
+                <div id="lista5s"></div>
+            </div>
+        </div>
+    </section>
+
+    <section id="op">
+        <h2>Nova Ordem de Produção</h2>
+        <div class="estoque-col">
+            <input id="numeroOP" placeholder="Nº da OP">
+            <input id="produto" placeholder="Produto">
+            <select id="maquinaRegistro"></select>
+            <select id="prioridadeRegistro"><option>Baixa</option><option selected>Média</option><option>Alta</option></select>
+            <button class="btn-add" onclick="registrarOP()">Lançar na Fila</button>
+        </div>
+    </section>
+
+    <section id="fila"><h2>Fila de Trabalho</h2><div id="filasMaquinas"></div></section>
+    
+    <section id="estoque">
+        <h2>Estoque de Chapas</h2>
+        <div class="estoque-col">
+            <select id="tipoChapa"><option>Galvanizada</option><option>Aço Carbono</option></select>
+            <input id="chEstaleiro" placeholder="Estaleiro">
+            <input id="chQtd" type="number" placeholder="Qtd">
+            <button class="btn-add" onclick="addChapa()">Adicionar</button>
+        </div>
+        <div id="listagemEstoqueAgrupado"></div>
+    </section>
+
+    <section id="puncao">
+        <h2>Gerenciamento de Ferramental</h2>
+        <div class="estoque-col">
+            <h3>Cadastrar Ferramenta</h3>
+            <select id="pn_tipo"><option value="Punção">Punção</option><option value="Matriz">Matriz</option><option value="Extrator">Extrator</option></select>
+            <input id="pn_nome" placeholder="Medida/Descrição">
+            <button class="btn-add" onclick="addFerramenta()">Cadastrar</button>
+        </div>
+        <div class="estoque-col">
+            <input id="pesquisaFerramenta" placeholder="🔍 Pesquisar ferramenta por descrição..." onkeyup="renderFerramental()" style="width: 100%; max-width: 400px; margin-bottom: 15px;">
+        </div>
+        <div class="grid-3">
+            <div class="estoque-col"><h3>Punções</h3><div id="list_puncao"></div></div>
+            <div class="estoque-col"><h3>Matrizes</h3><div id="list_matriz"></div></div>
+            <div class="estoque-col"><h3>Extratores</h3><div id="list_extrator"></div></div>
+        </div>
+    </section>
+
+    <section id="relatorio">
+        <h2>Relatórios de Produção</h2>
+        <div class="estoque-col">
+            <input id="pesquisaRelatorio" placeholder="🔍 Filtrar por Nº da OP ou Produto..." onkeyup="renderRelatorio()" style="width: 100%; max-width: 500px;">
+            <button class="btn-print" onclick="window.print()" style="margin-left: 10px;">🖨️ Imprimir</button>
+        </div>
+        <div id="conteudoRelatorio"></div>
+    </section>
+
+    <section id="config">
+        <h2>Configurações</h2>
+        <div class="grid-3">
+            <div class="estoque-col">
+                <h3>Usuários</h3>
+                <input id="cf_user" placeholder="Login">
+                <input id="cf_pass" placeholder="Senha">
+                <div id="perm_inputs" class="estoque-col" style="font-size: 11px;">
+                    <label><input type="checkbox" value="op" checked> OP</label>
+                    <label><input type="checkbox" value="fila" checked> Fila</label>
+                    <label><input type="checkbox" value="estoque" checked> Chapas</label>
+                    <label><input type="checkbox" value="puncao" checked> Ferramental</label>
+                    <label><input type="checkbox" value="check5s" checked> 5S</label>
+                    <label><input type="checkbox" value="relatorio" checked> Relatório</label>
+                    <label><input type="checkbox" value="desempenho" checked> Dash</label>
+                    <label><input type="checkbox" value="config"> Admin</label>
+                </div>
+                <button class="btn-add" onclick="addUsuario()">Criar Usuário</button>
+                <div id="render_users"></div>
+            </div>
+            <div class="estoque-col"><h3>Máquinas</h3><input id="novaMaquina"><button onclick="cadConfig('maquinas', 'novaMaquina')">+</button><div id="list_maq"></div></div>
+            <div class="estoque-col"><h3>Operadores</h3><input id="novoOperador"><button onclick="cadConfig('operadores', 'novoOperador')">+</button><div id="list_ope"></div></div>
+        </div>
+    </section>
+</div>
+
+<script>
+let db = {
+    usuarios: JSON.parse(localStorage.getItem("gmi_users")) || [],
+    fila: JSON.parse(localStorage.getItem("fila")) || [],
+    producao: JSON.parse(localStorage.getItem("producao")) || [],
+    maquinas: JSON.parse(localStorage.getItem("maquinas")) || ["LASER 01", "DOBRA 01"],
+    operadores: JSON.parse(localStorage.getItem("operadores")) || ["Operador Padrão"],
+    estoque: JSON.parse(localStorage.getItem("estoque")) || [],
+    ferramentas: JSON.parse(localStorage.getItem("ferramentas")) || [],
+    auditorias5s: JSON.parse(localStorage.getItem("gmi_5s")) || []
+};
+
+function restaurarAdmin() {
+    const todos = ['op','fila','estoque','puncao','check5s','relatorio','desempenho','config'];
+    let adm = db.usuarios.find(u => u.user === 'admin');
+    if(!adm) db.usuarios.push({user:'admin', pass:'1234', perms: todos});
+    else adm.perms = todos;
+    salvar();
+}
+restaurarAdmin();
+
+function salvar() {
+    Object.keys(db).forEach(key => {
+        let storageKey = key === 'auditorias5s' ? 'gmi_5s' : key;
+        localStorage.setItem(storageKey, JSON.stringify(db[key]));
+    });
+}
+
+function autenticar() {
+    const u = document.getElementById("user_input").value;
+    const p = document.getElementById("pass_input").value;
+    const userLogado = db.usuarios.find(x => x.user === u && x.pass === p);
+    if(userLogado) {
+        document.getElementById("login").style.display = "none";
+        document.getElementById("sistema").style.display = "block";
+        document.getElementById("display_user").innerText = u.toUpperCase();
+        const perms = userLogado.perms || [];
+        document.querySelectorAll("#navbar button").forEach(btn => {
+            const id = btn.id.replace('nav-', '');
+            btn.style.display = (perms.includes(id)) ? "block" : "none";
+        });
+        abrir(perms[0]);
+        atualizarTudo();
+    } else alert("Dados incorretos!");
+}
+
+function abrir(id) {
+    document.querySelectorAll("section").forEach(s => s.classList.remove("active"));
+    if(document.getElementById(id)) document.getElementById(id).classList.add("active");
+    if(id === 'desempenho') renderDashboard();
+    if(id === 'relatorio') renderRelatorio();
+    if(id === 'puncao') renderFerramental();
+}
+
+function renderRelatorio() {
+    const busca = document.getElementById("pesquisaRelatorio").value.toLowerCase();
+    let filtrado = db.producao.filter(p => p.op.toLowerCase().includes(busca) || p.produto.toLowerCase().includes(busca));
+    let h = "<table><thead><tr><th>Data/Fim</th><th>OP</th><th>Produto</th><th>Máquina</th><th>Operador</th></tr></thead><tbody>";
+    filtrado.reverse().forEach(p => {
+        h += `<tr><td>${p.fim}</td><td><b>${p.op}</b></td><td>${p.produto}</td><td>${p.maq}</td><td>${p.operador}</td></tr>`;
+    });
+    document.getElementById("conteudoRelatorio").innerHTML = h + "</tbody></table>";
+}
+
+function addFerramenta() {
+    const tipo = document.getElementById("pn_tipo").value;
+    const nome = document.getElementById("pn_nome").value;
+    if(!nome) return alert("Digite a descrição");
+    db.ferramentas.push({ tipo, nome });
+    document.getElementById("pn_nome").value = "";
+    salvar(); renderFerramental();
+}
+
+function renderFerramental() {
+    const busca = document.getElementById("pesquisaFerramenta").value.toLowerCase();
+    const tipos = ["Punção", "Matriz", "Extrator"];
+    const ids = { "Punção": "list_puncao", "Matriz": "list_matriz", "Extrator": "list_extrator" };
+    
+    tipos.forEach(t => {
+        let h = "<table>";
+        db.ferramentas.filter(f => f.tipo === t && f.nome.toLowerCase().includes(busca)).forEach(f => {
+            const i = db.ferramentas.indexOf(f);
+            h += `<tr><td>${f.nome}</td><td><button class="apagar" onclick="db.ferramentas.splice(${i},1); salvar(); renderFerramental()">X</button></td></tr>`;
+        });
+        document.getElementById(ids[t]).innerHTML = h + "</table>";
+    });
+}
+
+function salvar5s() {
+    const nota = (parseInt(s1.value)+parseInt(s2.value)+parseInt(s3.value)+parseInt(s4.value)+parseInt(s5.value)) / 5;
+    db.auditorias5s.push({ data: new Date().toLocaleDateString(), setor: document.getElementById("setor5s").value, media: nota });
+    salvar(); atualizarTudo(); alert("Auditoria salva!");
+}
+
+function render5s() {
+    let h = "<table><tr><th>Data</th><th>Setor</th><th>Nota</th></tr>";
+    db.auditorias5s.slice().reverse().slice(0,5).forEach(a => {
+        h += `<tr><td>${a.data}</td><td>${a.setor}</td><td><b>${a.media.toFixed(1)}</b></td></tr>`;
+    });
+    document.getElementById("lista5s").innerHTML = h + "</table>";
+}
+
+let c1=null, c2=null, c3=null;
+function renderDashboard() {
+    const totalEstoque = db.estoque.reduce((a,b) => a + Number(b.qtd), 0);
+    document.getElementById("kpi_cards").innerHTML = `
+        <div class="card-kpi-small"><h4>Produção</h4><p>${db.producao.length}</p></div>
+        <div class="card-kpi-small"><h4>Em Fila</h4><p>${db.fila.length}</p></div>
+        <div class="card-kpi-small"><h4>Estoque</h4><p>${totalEstoque}</p></div>
+        <div class="card-kpi-small"><h4>Média 5S</h4><p>${db.auditorias5s.length ? (db.auditorias5s.reduce((a,b)=>a+b.media,0)/db.auditorias5s.length).toFixed(1) : 0}</p></div>
+    `;
+    if(c1) c1.destroy(); if(c2) c2.destroy(); if(c3) c3.destroy();
+    const ops = {}; db.producao.forEach(p => ops[p.operador] = (ops[p.operador]||0)+1);
+    c1 = new Chart(document.getElementById("chartProd"), { type:'bar', data:{ labels:Object.keys(ops), datasets:[{label:'OPs', data:Object.values(ops), backgroundColor:'#3b82f6'}]}, options:{maintainAspectRatio:false}});
+    const maqs = {}; db.producao.forEach(p => maqs[p.maq] = (maqs[p.maq]||0)+1);
+    c2 = new Chart(document.getElementById("chartMaq"), { type:'pie', data:{ labels:Object.keys(maqs), datasets:[{data:Object.values(maqs), backgroundColor:['#10b981','#f59e0b','#ef4444']}]}, options:{maintainAspectRatio:false}});
+    c3 = new Chart(document.getElementById("chart5s"), { type:'line', data:{ labels:db.auditorias5s.map(a=>a.data), datasets:[{label:'Nota 5S', data:db.auditorias5s.map(a=>a.media), borderColor:'#6366f1'}]}, options:{maintainAspectRatio:false}});
+}
+
+function registrarOP() {
+    if(!numeroOP.value) return alert("Nº OP obrigatório");
+    db.fila.push({ op: numeroOP.value, produto: produto.value, maq: maquinaRegistro.value, operador: "", timestampInicio: new Date().getTime(), prioridade: prioridadeRegistro.value });
+    salvar(); abrir('fila'); atualizarTudo();
+}
+
+function mostrarFila() {
+    let h = "";
+    db.maquinas.forEach(m => {
+        h += `<h3>${m}</h3><table>`;
+        db.fila.filter(f => f.maq === m).forEach((f, i) => {
+            const opes = db.operadores.map(o => `<option>${o}</option>`).join("");
+            h += `<tr><td>${f.op}</td><td>${f.produto}</td><td><select onchange="db.fila[${db.fila.indexOf(f)}].operador=this.value; salvar()"><option>Operador...</option>${opes}</select></td><td><button onclick="finalizarOP(${db.fila.indexOf(f)})">🏁</button></td></tr>`;
+        });
+        h += "</table>";
+    });
+    document.getElementById("filasMaquinas").innerHTML = h;
+}
+
+function finalizarOP(i) {
+    if(!db.fila[i].operador) return alert("Selecione o operador!");
+    let item = db.fila.splice(i, 1)[0];
+    item.fim = new Date().toLocaleString();
+    db.producao.push(item); salvar(); atualizarTudo();
+}
+
+function addChapa() { db.estoque.push({ mat: tipoChapa.value, estaleiro: chEstaleiro.value, qtd: chQtd.value }); salvar(); atualizarTudo(); }
+
+function cadConfig(chave, id) { 
+    const v = document.getElementById(id).value;
+    if(v) { db[chave].push(v); document.getElementById(id).value = ""; salvar(); atualizarTudo(); }
+}
+
+function addUsuario() {
+    const p = []; document.querySelectorAll("#perm_inputs input:checked").forEach(i => p.push(i.value));
+    db.usuarios.push({user: cf_user.value, pass: cf_pass.value, perms: p});
+    salvar(); atualizarTudo();
+}
+
+function atualizarTudo() {
+    document.getElementById("maquinaRegistro").innerHTML = db.maquinas.map(m => `<option>${m}</option>`).join("");
+    document.getElementById("setor5s").innerHTML = db.maquinas.map(m => `<option>${m}</option>`).join("");
+    document.getElementById("list_maq").innerHTML = db.maquinas.map((m, i) => `<div>${m} <button class='apagar' onclick='db.maquinas.splice(${i},1); salvar(); atualizarTudo()'>x</button></div>`).join("");
+    document.getElementById("list_ope").innerHTML = db.operadores.map((o, i) => `<div>${o} <button class='apagar' onclick='db.operadores.splice(${i},1); salvar(); atualizarTudo()'>x</button></div>`).join("");
+    document.getElementById("render_users").innerHTML = db.usuarios.map((u, i) => `<div>${u.user} <button class='apagar' onclick='db.usuarios.splice(${i},1); salvar(); atualizarTudo()'>x</button></div>`).join("");
+    let est = ""; db.estoque.forEach(e => est += `<div class='check-5s'>${e.mat} - Estaleiro ${e.estaleiro} <b>Qtd: ${e.qtd}</b></div>`);
+    document.getElementById("listagemEstoqueAgrupado").innerHTML = est;
+    mostrarFila(); render5s();
+}
+
+atualizarTudo();
+</script>
+</body>
+</html>
